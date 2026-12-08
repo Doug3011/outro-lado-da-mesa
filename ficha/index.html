@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha · O Outro Lado da Mesa</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: radial-gradient(circle at 50% 30%, #2a0b10 0%, #0b0709 60%); color: #ece6e0; font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { width: min(480px, 92vw); padding: 32px 28px; border: 1px solid #3a1a20; border-radius: 16px; background: rgba(18, 13, 17, .92); box-shadow: 0 0 40px rgba(224, 22, 30, .15); text-align: center; }
+  .marca { letter-spacing: .3em; font-size: 12px; color: #e0161e; font-weight: 700; }
+  h1 { margin: 10px 0 4px; font-size: 26px; letter-spacing: .02em; }
+  .sub { color: #a89ea3; margin: 0 0 22px; }
+  .btn { display: block; width: 100%; margin: 10px 0; padding: 13px 16px; border-radius: 10px; border: 1px solid #e0161e; background: #e0161e; color: #fff; font: 600 15px system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
+  .btn.ghost { background: transparent; color: #ff8a8f; }
+  .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .nota { font-size: 13px; color: #7e7078; margin-top: 18px; }
+  .ok { color: #9ff0c0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="marca">O OUTRO LADO DA MESA</div>
+  <h1 id="titulo">Abrindo a ficha…</h1>
+  <p class="sub" id="sub">Se o app não abrir sozinho, use os botões abaixo.</p>
+  <a class="btn" id="abrir" href="#">Abrir no app</a>
+  <button class="btn ghost" id="copiar" type="button">Copiar link pra colar no app</button>
+  <a class="btn ghost" href="https://github.com/Doug3011/outro-lado-da-mesa/releases/latest">Ainda não tenho o app</a>
+  <p class="nota" id="nota">No app: Minhas fichas → "Colar link de ficha". A ficha fica só no link: nada é guardado na internet.</p>
+</main>
+<script>
+(function () {
+  var code = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  var titulo = document.getElementById("titulo");
+  var sub = document.getElementById("sub");
+  var abrir = document.getElementById("abrir");
+  if (code.indexOf("OLF1.") !== 0) {
+    titulo.textContent = "Link sem ficha";
+    sub.textContent = "Esse link está incompleto. Peça pra mandarem de novo (copie o link inteiro).";
+    abrir.style.display = "none";
+    document.getElementById("copiar").style.display = "none";
+    return;
+  }
+  var app = "outrolado://ficha/" + code;
+  abrir.href = app;
+  document.getElementById("copiar").onclick = function () {
+    var done = function () { document.getElementById("nota").innerHTML = '<span class="ok">Link copiado.</span> No app: Minhas fichas → "Colar link de ficha".'; };
+    if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(done, done); else done();
+  };
+  // mostra o nome da ficha (o código é deflate + base64url; só leitura, nada sai daqui)
+  try {
+    var parts = code.split(".");
+    var b64 = parts.slice(2).join(".").replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var bin = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+    var tryFmt = function (fmt) {
+      var ds = new Blob([bin]).stream().pipeThrough(new DecompressionStream(fmt));
+      return new Response(ds).text();
+    };
+    var show = function (txt) {
+      var c = JSON.parse(txt);
+      var nomes = { combatente: "Combatente", especialista: "Especialista", ocultista: "Ocultista", mundano: "Civil" };
+      titulo.textContent = c.name || "Ficha";
+      sub.textContent = (nomes[c.classe] || c.classe || "") + (c.nex != null ? " · NEX " + c.nex + "%" : "") + " — abrindo no app…";
+    };
+    if (window.DecompressionStream) tryFmt("deflate").then(show).catch(function () { return tryFmt("deflate-raw").then(show); }).catch(function () {});
+  } catch (e) {}
+  setTimeout(function () { location.href = app; }, 400);
+})();
+</script>
+</body>
+</html>
